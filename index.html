@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Namma Metro Pro</title>
+
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg,#eef2ff,#f8fafc);
+    margin: 0;
+}
+
+/* HEADER */
+.header {
+    background: linear-gradient(135deg,#1e3a8a,#2563eb);
+    color: white;
+    padding: 15px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+/* MAIN */
+.container {
+    width: 95%;
+    max-width: 1200px;
+    margin: 20px auto;
+}
+
+/* SEARCH BOX */
+.search-box {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    text-align: center;
+}
+
+select, button {
+    padding: 10px;
+    margin: 8px;
+    width: 200px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1e40af;
+}
+
+/* ROUTES GRID */
+.routes-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px,1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+/* ROUTE CARD */
+.route-card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+}
+
+/* TITLE */
+.route-title {
+    font-size: 18px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+/* 🎟️ BASE TICKET */
+.ticket {
+    position: relative;
+    color: white;
+    padding: 15px;
+    border-radius: 14px;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 15px;
+}
+
+/* CUT EDGES */
+.ticket::before,
+.ticket::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background: white;
+    border-radius: 50%;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.ticket::before { left: -10px; }
+.ticket::after { right: -10px; }
+
+/* 🎨 FARE COLORS */
+.low-fare {
+    background: linear-gradient(135deg,#16a34a,#4ade80);
+}
+
+.medium-fare {
+    background: linear-gradient(135deg,#eab308,#facc15);
+    color: black;
+}
+
+.high-fare {
+    background: linear-gradient(135deg,#dc2626,#f87171);
+}
+
+.fare {
+    font-size: 26px;
+    font-weight: bold;
+}
+
+/* ROUTE LINE */
+.route {
+    border-left: 4px solid #ddd;
+    padding-left: 15px;
+}
+
+/* STATION */
+.station {
+    margin: 10px 0;
+    position: relative;
+    padding-left: 10px;
+}
+
+/* DOT */
+.station::before {
+    content: '';
+    position: absolute;
+    left: -22px;
+    top: 6px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+/* LINE COLORS */
+.Green::before { background:#16a34a; }
+.Yellow::before { background:#eab308; }
+.Purple::before { background:#9333ea; }
+.Blue::before { background:#22d3ee; } /* aqua */
+.Pink::before { background:#ec4899; }
+
+/* TEXT COLORS */
+.Green { color:#16a34a; }
+.Yellow { color:#b45309; }
+.Purple { color:#9333ea; }
+.Blue { color:#22d3ee; }
+.Pink { color:#ec4899; }
+
+/* CHANGE */
+.change {
+    background:#fee2e2;
+    color:#b91c1c;
+    padding:6px;
+    border-radius:8px;
+    margin:8px 0;
+    font-weight:bold;
+}
+
+/* MAP */
+.map-container {
+    margin-top: 25px;
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+
+#map {
+    overflow-x: auto;
+}
+
+/* LEGEND */
+.legend {
+    margin-bottom: 10px;
+    font-weight: bold;
+}
+
+/* MOBILE */
+@media(max-width:600px){
+    select, button { width: 90%; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">🚇 Namma Metro Route Finder</div>
+
+<div class="container">
+
+<div class="search-box">
+<select id="source"></select>
+<select id="destination"></select>
+<br>
+<button onclick="findRoute()">Find Routes</button>
+</div>
+
+<div id="output"></div>
+
+<div class="map-container">
+<h3>🗺️ Route Map</h3>
+
+<div class="legend">
+🟢 Green | 🟡 Yellow | 🟣 Purple | 🔵 Blue | 🌸 Pink
+</div>
+
+<div id="map"></div>
+</div>
+
+</div>
+
+<script>
+
+fetch("http://127.0.0.1:5000/stations")
+.then(res=>res.json())
+.then(data=>{
+    data.forEach(s=>{
+        source.add(new Option(s,s));
+        destination.add(new Option(s,s));
+    });
+});
+
+function findRoute(){
+
+fetch("http://127.0.0.1:5000/route",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+    source:source.value,
+    destination:destination.value
+})
+})
+.then(res=>res.json())
+.then(routes=>{
+
+let html = `<div class="routes-container">`;
+
+routes.forEach((r,i)=>{
+
+let fareClass = "low-fare";
+if(r.fare > 50 && r.fare <= 70) fareClass = "medium-fare";
+else if(r.fare > 70) fareClass = "high-fare";
+
+html+=`
+<div class="route-card">
+
+<div class="route-title">Route ${i+1}</div>
+
+<div class="ticket ${fareClass}">
+<div>
+🎟 Fare<br>
+<span class="fare">₹${r.fare}</span>
+</div>
+<div>
+🚉 ${r.stations} stops
+</div>
+</div>
+
+<div class="route">
+`;
+
+r.segments.forEach(s=>{
+html+=`<div class="station ${s.line}">
+${s.from} → ${s.to}
+</div>`;
+});
+
+r.changes.forEach(c=>{
+html+=`<div class="change">
+🔁 Change at ${c.station} (${c.change})
+</div>`;
+});
+
+html+=`</div></div>`;
+});
+
+html+=`</div>`;
+output.innerHTML = html;
+
+drawMap(routes);
+
+});
+}
+
+/* 🗺️ COLORFUL MAP */
+function drawMap(routes){
+
+const colors = {
+    "Green":"#16a34a",
+    "Yellow":"#eab308",
+    "Purple":"#9333ea",
+    "Blue":"#22d3ee",
+    "Pink":"#ec4899"
+};
+
+let svg = `<svg width="1600" height="600">`;
+let gap = 80;
+
+routes.forEach((route, ri)=>{
+
+let x = 40;
+let y = 80 + ri*90;
+
+route.path.forEach((station, i)=>{
+
+if(i < route.path.length-1){
+
+let seg = route.segments[i];
+let color = colors[seg.line] || "#000";
+
+let x2 = x + gap;
+
+svg += `<line x1="${x}" y1="${y}" x2="${x2}" y2="${y}"
+stroke="${color}" stroke-width="6" stroke-linecap="round"/>`;
+
+svg += `<circle cx="${x}" cy="${y}" r="6" fill="${color}"/>`;
+
+svg += `<text x="${x-20}" y="${y-12}" font-size="10">${station}</text>`;
+
+x = x2;
+}
+});
+
+svg += `<circle cx="${x}" cy="${y}" r="6" fill="black"/>`;
+svg += `<text x="${x-20}" y="${y-12}" font-size="10">
+${route.path[route.path.length-1]}</text>`;
+
+});
+
+svg += `</svg>`;
+map.innerHTML = svg;
+}
+
+</script>
+
+</body>
+</html>
